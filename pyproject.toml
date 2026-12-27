@@ -1,0 +1,46 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "jitterservo"
+version = "0.1.0"
+description = "Design and audit stochastic state feedback from measured network or inference delay traces."
+requires-python = ">=3.10"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+dependencies = ["numpy>=1.24", "scipy>=1.12"]
+keywords = ["robotics", "stochastic-control", "openarm", "lqr", "delay"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering",
+    "Operating System :: OS Independent",
+]
+
+[project.scripts]
+jitterservo = "jitterservo.cli:main"
+
+[project.urls]
+Repository = "https://github.com/sige0002/jitterservo"
+Issues = "https://github.com/sige0002/jitterservo/issues"
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.11"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/jitterservo"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/examples", "/tests", "/docs", "/benchmarks", "/README.md", "/CONTRIBUTING.md", "/LICENSE", "/NOTICE", "/pyproject.toml"]
+
+[tool.ruff]
+line-length = 100
+exclude = [".work", ".venv", "build", "dist"]
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "NPY"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

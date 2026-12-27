@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>JitterServo · Timing audit</title>
+<style>
+:root {
+  color-scheme: dark; --bg:#0b1822; --ink:#f0f7f8; --dim:#9db7c4; --card:#112431;
+  --line:#29414f; --teal:#65eac9; --orange:#ffac7b; --mono:ui-monospace,Consolas,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:0 36px}
+header,.row,.legend,.key,.meta{display:flex;align-items:center;gap:14px}
+header{padding:22px 0;border-bottom:1px solid var(--line)}
+header svg{width:36px;height:36px}
+header b{font-size:21px;letter-spacing:-.7px}
+.spacer{flex:1}
+small,.overline{font:600 11px var(--mono);letter-spacing:.11em;text-transform:uppercase;color:var(--dim)}
+button{cursor:pointer;background:transparent;color:var(--ink);border:1px solid #396072;border-radius:7px;padding:9px 14px;font:inherit;font-size:13px}
+button:hover{background:#224354}
+button:focus-visible,input:focus-visible{outline:2px solid var(--teal);outline-offset:3px}
+h1,h2,h3,p,figure{margin:0}
+h1{font-size:clamp(27px,3.4vw,44px);font-weight:650;line-height:1.2;letter-spacing:-.04em;margin:10px 0}
+h2{font-size:18px;font-weight:600;letter-spacing:-.4px}
+p,footer{color:var(--dim)}
+.intro{padding:30px 0 26px}
+.overline{color:var(--teal)}
+#meta{font-size:15px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 332px}
+.chart{padding:24px 24px 14px}
+.legend{margin:12px 0;font-size:13px;gap:24px}
+.key{gap:7px}
+.key:before{content:"";display:block;width:15px;height:3px;border-radius:5px;background:currentColor}
+.candidate{color:var(--teal)}
+.baseline{color:var(--orange)}
+.plot{display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y}
+.plot text{fill:var(--dim);font:12px var(--mono)}
+.plot g line{stroke:var(--line);stroke-width:1}
+.plot path{fill:none;stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+#pointer{cursor:crosshair}
+figcaption{color:var(--dim);font-size:13px;margin:0 0 3px}
+#values{font:12px var(--mono);font-variant-numeric:tabular-nums;display:flex;gap:14px;flex-wrap:wrap}
+.controls{padding:24px;border-left:1px solid var(--line);background:#142b39}
+output{font:600 25px var(--mono);color:var(--teal)}
+input{width:100%;accent-color:var(--teal);cursor:ew-resize;margin:18px 0 12px}
+.controls p{font-size:13px}
+.controls h2{font-size:17px}
+.controls .presets{display:flex;gap:8px;margin:5px 0 16px}
+.presets button{flex:1;font-size:12px;padding:6px}
+.presets button.active{color:var(--teal);border-color:#46bca7;background:#214440}
+.scores{margin:19px 0 10px;border-top:1px solid #375362;padding-top:16px}
+.score{display:grid;grid-template-columns:1fr auto;align-items:center;margin-top:10px;gap:5px}
+.score strong{font:600 22px var(--mono)}
+.score p{grid-column:1/-1;font-size:12px}
+#interpret{font-size:13px;color:var(--ink);line-height:1.5}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);margin:16px 0}
+.stat{padding:17px 22px}
+.stat:not(:first-child){border-left:1px solid var(--line)}
+.num{display:block;font:600 24px var(--mono);margin-top:5px;letter-spacing:-.04em}
+.table{margin-top:16px;padding:22px;overflow-x:auto}
+table{border-collapse:collapse;text-align:right;width:100%;font:14px var(--mono);margin-top:14px;white-space:nowrap}
+th,td{border-bottom:1px solid var(--line);padding:10px}
+th{font:500 13px system-ui;color:var(--dim)}
+th:first-child, td:first-child{text-align:left;padding-left:0}
+td:last-child{padding-right:0}
+.table p{font-size:13px;margin-top:14px}
+#model{overflow-wrap:anywhere}
+details{margin-top:15px}
+summary{color:var(--teal);cursor:pointer}
+pre{font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow-y:auto}
+footer{margin:24px 0 48px;font-size:13px;line-height:1.7}
+[hidden]{display:none!important}
+@media (max-width:900px){
+  .grid{grid-template-columns:1fr}
+  .controls{border-left:0;border-top:1px solid var(--line)}
+  main{padding:0 18px}
+  .stat{padding:14px}
+}
+@media (max-width:620px){
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .stat:nth-child(3){border-left:0}
+  .stat:nth-child(n+3){border-top:1px solid var(--line)}
+  .chart,.controls,.table{padding:16px}
+  header small{display:none}
+  .intro{padding:22px 0}
+  header{padding:14px 0}
+  #values{gap:8px;font-size:11px}
+  .plot text{font-size:17px}
+  .legend{font-size:12px;gap:14px}
+  .table tr,.table td{display:block;text-align:right;padding:4px 0;border:none}
+  .table tr{border-top:1px solid var(--line);margin-bottom:10px}
+  .table thead{display:none}
+  .table td:before{content:attr(data-column);float:left;font:13px system-ui;color:var(--dim)}
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <svg viewBox="0 0 40 40" aria-hidden="true">
+      <rect width="40" height="40" rx="10" fill="#65eac9"/>
+      <path d="M5 22h7l4-12 6 21 5-17 3 8h5" stroke="#0b1822" stroke-width="3.3" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+    </svg>
+    <b>JitterServo</b>
+    <small>Timing audit</small>
+    <span class="spacer"></span>
+    <button id="download" type="button">↓ Audit JSON</button>
+  </header>
+  <section class="intro">
+    <div class="overline" id="mode"></div>
+    <h1 id="headline"></h1>
+    <p id="meta"></p>
+  </section>
+  <section class="panel grid" aria-label="Delay clustering experiment">
+    <figure class="chart">
+      <div class="row">
+        <h2>Expected state energy</h2><span class="spacer"></span><small>Log scale</small>
+      </div>
+      <div class="legend"><span class="baseline key" id="baseLabel"></span><span class="candidate key">JitterServo</span></div>
+      <svg class="plot" id="plot" viewBox="0 0 660 294" role="img" aria-label="Expected state energy relative to sample zero"></svg>
+      <figcaption>Relative to sample 0 · select a point to inspect both gains</figcaption>
+      <div id="values"><span id="step"></span><span id="valueBase" class="baseline"></span><span id="valueCandidate" class="candidate"></span></div>
+    </figure>
+    <aside class="controls">
+      <div class="row">
+        <h2><label for="repeat">Delay persistence</label></h2>
+        <span class="spacer"></span><output id="percent" for="repeat">0%</output>
+      </div>
+      <input id="repeat" type="range" min="0" max="10" value="0" step="1">
+      <div class="presets">
+        <button type="button" id="iid" class="active">Independent</button>
+        <button type="button" id="burst">Clustered · 80%</button>
+      </div>
+      <p>Repeat the previous delay with this probability. Otherwise redraw from the held-out histogram. Both gains stay fixed.</p>
+      <div class="scores" aria-live="polite">
+        <small>Second-moment radius · ρ₂</small>
+        <div class="score baseline"><span id="baseScore"></span><strong id="rhoBase"></strong></div>
+        <div class="score candidate"><span>JitterServo</span><strong id="rhoCandidate"></strong></div>
+      </div>
+      <p id="interpret"></p>
+    </aside>
+  </section>
+  <div class="panel stats">
+    <div class="stat"><small>Held-out mean</small><span class="num" id="mean"></span></div>
+    <div class="stat"><small>99th percentile</small><span class="num" id="p99"></span></div>
+    <div class="stat"><small>Longest delay</small><span class="num" id="max"></span></div>
+    <div class="stat"><small>Lag-1 correlation</small><span class="num" id="lag"></span></div>
+  </div>
+  <section class="panel table">
+    <h2>Independent draws from the held-out trace</h2>
+    <table>
+      <thead><tr><th>Feedback</th><th>Mean ρ</th><th>Second moment ρ₂</th><th>H₂</th><th>Moment test</th></tr></thead>
+      <tbody id="metrics"></tbody>
+    </table>
+    <p>ρ₂ below one indicates mean-square decay at sample times in this model. A mean radius below one alone cannot establish that. H₂ uses the supplied disturbance map and sample costs.</p>
+  </section>
+  <section class="panel table">
+    <h2>One ordered replay</h2>
+    <table>
+      <thead><tr><th>Feedback</th><th>Steps</th><th>Peak |input|</th><th>Total cost</th><th>Replay</th></tr></thead>
+      <tbody id="replay"></tbody>
+    </table>
+    <p>Each controller sees the original held-out delay sequence, starting from the same state and held input. A single trajectory can differ sharply from the expected energy curve.</p>
+    <p id="model"></p>
+    <p id="limits" hidden></p>
+    <details>
+      <summary>Inspect gains and assumptions</summary>
+      <pre id="parameters"></pre>
+    </details>
+  </section>
+  <footer>Offline linear simulation · No hardware commands. The model assumes exact state feedback and a known held input. Correlated arrivals, overlapping packets, actuator saturation, rate limits and nonlinear dynamics require separate evaluation. The persistence control explores one possible correlation model.</footer>
+</main>
+<script type="application/json" id="data">{"schema": "jitterservo/1", "synthetic": true, "plant": {"A": [[0.0, 1.0], [0.0, -0.0]], "B": [[0.0], [1.0]], "Q": [[1.0, 0.0], [0.0, 0.001]], "R": [[1e-06]], "S": [[0.0]], "W": [[1.0, 0.0], [0.0, 1.0]]}, "joint": null, "feedback": "u_next = -K @ [x; u_held]", "x0": [0.05, 0.0], "held0": [0.0], "period_ms": null, "train": {"count": 280, "mean_ms": 32.50000000000001, "std_ms": 38.97114317029975, "p50_ms": 10.0, "p99_ms": 100.0, "max_ms": 100.0, "lag1": -0.08701298701298693}, "holdout": {"count": 120, "mean_ms": 32.5, "std_ms": 38.97114317029974, "p50_ms": 10.0, "p99_ms": 100.0, "max_ms": 100.0, "lag1": -0.11423220973782781}, "iterations": 121, "tuning": null, "riccati_residual": 7.864602963909855e-12, "policies": {"baseline": {"label": "Mean delay", "K": [[425.26594503992845, 45.936295620262136, 1.268336030434307]], "train": {"status": "unstable", "rho_mean": 0.6867594515156821, "rho_second": 2.529666721541112, "h2": null, "lyapunov_residual": null}, "holdout": {"status": "unstable", "rho_mean": 0.6867594515156821, "rho_second": 2.529666721541112, "h2": null, "lyapunov_residual": null}, "replay": {"complete": true, "steps": 120, "cost": 6.853385225003248e+24, "peak_abs_state": [1430663179461.4312, 34011929752490.01], "peak_abs_input": [1863480265342431.5]}, "stress": [{"repeat": 0.0, "rho_second": 2.529666721541112, "relative_energy": [1.0, 1.0, 1.5012904567741623, 3.0257981228574504, 6.722179081480779, 17.965492652199003, 41.857995738643, 114.29655778362068, 268.09677144438814, 729.4711638592191, 1720.0967107660467, 4656.530595503649, 11035.424585523306, 29729.213758563452, 70786.16331199397, 189833.6963310736, 453974.81675555574, 1212351.7257040641, 2911015.013596246, 7743639.31814265, 18663440.956435382, 49467342.39028482, 119640579.78476262, 316042221.44870275, 766848145.1511852, 2019393880.0871472, 4914603665.749607, 12904552503.926497, 31493415650.88428, 82472213931.97371, 201793297067.8084]}, {"repeat": 0.1, "rho_second": 2.5832055015087834, "relative_energy": [1.0, 1.0, 1.5012904567741627, 3.3927108507888297, 6.796531761059085, 21.561363308814883, 43.536352825115785, 143.22323812576838, 292.2072160846214, 947.056474736983, 1974.8746906470376, 6251.856780705445, 13352.128501913965, 41282.820601384854, 90173.25269940167, 272845.0856963713, 608140.0928930301, 1805079.7235462004, 4095952.5938259778, 11953408.120627949, 27554526.929245632, 79225708.11087048, 185174813.4569686, 525509723.0967732, 1243312384.641797, 3488178716.2243114, 8341404843.427388, 23167878488.267296, 55924623496.20851, 153961771342.2403, 374722829017.7618]}, {"repeat": 0.2, "rho_second": 2.696875017991924, "relative_energy": [1.0, 1.0, 1.5012904567741632, 3.7596235787202086, 7.004868967974616, 26.786538597797332, 47.461611378175455, 195.58811009269132, 347.4092363831135, 1401.4764335132343, 2604.635200044555, 9948.528640271414, 19643.72569616974, 70455.8782282427, 147858.0489046561, 499675.59882348985, 1107438.2147256176, 3554877.484034042, 8248658.117659665, 25384655.655372918, 61124701.05063574, 181924971.69759157, 450980506.2753737, 1308019876.136836, 3315650829.596406, 9430018463.061089, 24309740100.210747, 68133303894.95591, 177857236880.4434, 493116446795.3289, 1299176210073.5186]}, {"repeat": 0.3, "rho_second": 2.867586910541654, "relative_energy": [1.0, 1.0, 1.5012904567741623, 4.126536306651586, 7.347190702227365, 34.14490831444276, 53.65171481781871, 286.0976241203263, 439.42729549336656, 2313.9849244968514, 3810.76863880753, 18281.097504626792, 33806.79051020725, 142754.45062239465, 300013.8700580586, 1112367.363852946, 2633223.5132091595, 8711158.181428233, 22764807.719704434, 68875748.8024769, 193831442.41955057, 550923505.3374858, 1628420172.4576905, 4457034979.401872, 13534352799.906248, 36403715098.29024, 111599546024.50035, 299416620823.50146, 915362507751.8816, 2473390353167.359, 7485507588466.702]}, {"repeat": 0.4, "rho_second": 3.089508365364561, "relative_energy": [1.0, 1.0, 1.5012904567741627, 4.493449034582965, 7.823496963817354, 44.140362254047716, 62.29640863751927, 436.85551573949255, 577.6213228752772, 4114.131503735718, 5954.751840673887, 37225.70955482415, 64723.25080741676, 327719.79557055875, 708318.292142704, 2845665.6404393427, 7605303.832726956, 24736058.117546882, 79289686.47597806, 218415764.76913944, 801169081.7154473, 1981190267.6350946, 7864173080.650592, 18545628493.67086, 75322292059.28444, 178597248026.4617, 707874124600.7551, 1754292506269.608, 6568470874608.429, 17397201387706.371, 60572324912120.57]}, {"repeat": 0.5, "rho_second": 3.354655120787101, "relative_energy": [1.0, 1.0, 1.5012904567741625, 4.8603617625143425, 8.433787752744557, 57.27679021190851, 73.75724040422689, 679.4087218099359, 775.4759214112677, 7587.002678302823, 9639.139087203317, 80214.0427631365, 131593.14659904747, 810575.3886831873, 1821746.9421269146, 7929978.165407228, 24475854.79475496, 76569569.76075043, 314034334.6789192, 750107821.7649711, 3836371949.2370324, 7695736516.079305, 44730705212.07911, 84547712886.36345, 500141013513.28876, 993444255604.8038, 5397178910871.841, 12203032416035.512, 56687803999158.24, 152243873131343.12, 585986201789323.4]}, {"repeat": 0.6, "rho_second": 3.654454653471337, "relative_energy": [1.0, 1.0, 1.5012904567741627, 5.227274490445724, 9.178063069008987, 74.0580819833217, 88.56755975836846, 1056.7932967543827, 1051.8822968936308, 14089.318494019824, 15844.771502098309, 175857.8667834876, 274646.896552923, 2065297.4893669826, 4841524.028211326, 23004325.82119952, 81634401.1968371, 247172472.74068737, 1292623732.3045995, 2655294523.9328566, 19184268775.46811, 30303679012.11114, 267643637018.51178, 390873929851.55396, 3524374020029.157, 5747861255053.823, 44016318783602.984, 91349735708283.67, 524917285108300.4, 1473142035481661.0, 6046068369088803.0]}, {"repeat": 0.7, "rho_second": 3.9811322889818994, "relative_energy": [1.0, 1.0, 1.5012904567741625, 5.594187218377102, 10.056322912610646, 94.98812736358364, 107.43251841384752, 1625.580328792584, 1433.2129098830387, 25850.360445845246, 26152.77293206401, 381829.8613247029, 575725.7952606644, 5243917.327854803, 12838246.927221986, 67084536.27223017, 269144283.476809, 806926582.4033363, 5218104485.16886, 9443422080.442213, 93653765301.75594, 117406389640.94547, 1562466376093.0708, 1761376363105.8242, 24314481694354.934, 32928328990165.215, 353767860080087.94, 687313458626883.5, 4824731681244826.0, 1.4344485384443756e+16, 6.206340668123191e+16]}, {"repeat": 0.8, "rho_second": 4.328347705708452, "relative_energy": [1.0, 1.0, 1.5012904567741625, 5.961099946308479, 11.068567283549529, 120.57081614799083, 131.22907015804395, 2457.9218561753682, 1956.1888499382678, 46373.706725154945, 43090.392921171406, 808364.1332205755, 1196117.3686363983, 12994744.277781952, 33273091.70412527, 191974347.64392525, 854627560.7716967, 2607167511.6797023, 20038255410.44617, 33346579387.448227, 430959817287.1946, 445380378293.1824, 8550293558228.869, 7669961794249.751, 156995915351729.34, 183100694798522.1, 2668809650667240.0, 4991024161420187.0, 4.192758478889563e+16, 1.3242478900224632e+17, 6.079859628905496e+17]}, {"repeat": 0.9, "rho_second": 4.691229437941166, "relative_energy": [1.0, 1.0, 1.5012904567741625, 6.328012674239858, 12.214796181825635, 151.3100381318397, 161.00597085181468, 3643.596783418685, 2671.539932217078, 80955.75081814198, 70650.24988649998, 1656059.039142907, 2443136.685664103, 31078444.299601547, 83355072.76437677, 531216269.81426346, 2581752512.690433, 8210305208.92499, 72239485017.88991, 116084722518.3692, 1842005883675.2605, 1667200623570.263, 43116523078481.73, 32606330104527.85, 929603211171197.6, 983843853770832.9, 1.8446215454870772e+16, 3.4210575704594176e+16, 3.352755463175795e+17, 1.1235959325692733e+18, 5.540283310624426e+18]}, {"repeat": 1.0, "rho_second": 5.066139008205853, "relative_energy": [1.0, 1.0, 1.5012904567741625, 6.694925402171237, 13.495009607438972, 187.70968311042668, 197.98377842949313, 5292.056797537654, 3648.457516448339, 137336.97946956358, 115043.02010365007, 3274085.449687032, 4882510.256212505, 71387111.75166841, 200804516.10903707, 1410342910.2833843, 7387317479.576208, 24941601949.951355, 243566431678.6447, 395468952970.991, 7285434804528.271, 6205251823514.015, 199447717354315.4, 137298219047419.1, 5016311819193840.0, 5102682276302201.0, 1.1577231147125386e+17, 2.18731384799954e+17, 2.436626629328826e+18, 8.648586543329511e+18, 4.625823691575427e+19]}]}, "stochastic": {"label": "JitterServo", "K": [[60.93150809115172, 13.435152887769691, 0.45073288009859386]], "train": {"status": "stable", "rho_mean": 0.7833428529850038, "rho_second": 0.8224147777098062, "h2": 2.6169290502378155, "lyapunov_residual": 1.8342596435126502e-16}, "holdout": {"status": "stable", "rho_mean": 0.7833428529850038, "rho_second": 0.8224147777098062, "h2": 2.6169290502378155, "lyapunov_residual": 1.8342596435126502e-16}, "replay": {"complete": true, "steps": 120, "cost": 0.008172408087794427, "peak_abs_state": [0.05, 0.3213913774359967], "peak_abs_input": [3.0465754045575864]}, "stress": [{"repeat": 0.0, "rho_second": 0.8224147777098062, "relative_energy": [1.0, 1.0, 0.8758724524672188, 0.7534222681413325, 0.6272576129745503, 0.5123766334268228, 0.4125363111803386, 0.3287058972683904, 0.2600756276364885, 0.20487960790276016, 0.1610704597110324, 0.1266197734985878, 0.09969351919235539, 0.0787194889697552, 0.06239856015647677, 0.04968531683523261, 0.03975485764648834, 0.03196575382267718, 0.02582453616614035, 0.02095431796454435, 0.017068466500794893, 0.013949296213827513, 0.011431283281218946, 0.009388112546851147, 0.007722840937301348, 0.006360518857654141, 0.0052427048770087884, 0.004323411657819523, 0.003566117814927936, 0.002941564440527587, 0.002426124313724469]}, {"repeat": 0.1, "rho_second": 0.8505370413198411, "relative_energy": [1.0, 1.0, 0.8758724524672188, 0.7539267664583111, 0.6385894938407966, 0.530000620005665, 0.43609896725214164, 0.35623151171701484, 0.2896695785484634, 0.23512629264350626, 0.19083552257054534, 0.15512330243519423, 0.12644337181707976, 0.10344333976262379, 0.08498853371433698, 0.07014651939030592, 0.058165720425338935, 0.04844852496127965, 0.040524152454108515, 0.034024139056787035, 0.028661093926545055, 0.024211042003875884, 0.020499150927756553, 0.017388425344934597, 0.014770900655646697, 0.012560869396724881, 0.010689720298761283, 0.009102032230701204, 0.0077526291568403, 0.006604361882747027, 0.005626434076531605]}, {"repeat": 0.2, "rho_second": 0.8763709207241777, "relative_energy": [1.0, 1.0, 0.875872452467219, 0.7544312647752898, 0.6526635561077387, 0.5503062295697574, 0.4622697361834564, 0.38727427940024123, 0.3229281075659608, 0.26944170855240906, 0.22512452887597226, 0.1884926080383478, 0.1583929983993463, 0.13363693501491197, 0.11324184967914322, 0.09639862013670095, 0.08242603757566871, 0.07077623562804326, 0.06100913209112323, 0.052771787053971286, 0.045783971970470606, 0.03982293733039553, 0.03471137434567423, 0.03030786012268274, 0.02649894727156, 0.023193016132640576, 0.020315489201422274, 0.017805107199107117, 0.015611078565985625, 0.013690896649346567, 0.012008669072404466]}, {"repeat": 0.3, "rho_second": 0.9004901123856554, "relative_energy": [1.0, 1.0, 0.8758724524672187, 0.7549357630922677, 0.6694797997753767, 0.5732455172382607, 0.4908201553464476, 0.42256425802474146, 0.3604450261365643, 0.3084410673479688, 0.2649746359849453, 0.22775315177236533, 0.19668591050414383, 0.17062750314966368, 0.1485710390418919, 0.12998465928233038, 0.11421607909145536, 0.10074663896575435, 0.08920231572939369, 0.07923920963192135, 0.07058698185802045, 0.0630349098258882, 0.05640554099265289, 0.050557726276205694, 0.045378029131201404, 0.04077263824184642, 0.036665110935472055, 0.03299230210493985, 0.029701241304161883, 0.026747383312105643, 0.024092795728471072]}, {"repeat": 0.4, "rho_second": 0.9240032164860074, "relative_energy": [1.0, 1.0, 0.8758724524672188, 0.7554402614092462, 0.6890382248437116, 0.5987705381303363, 0.5214969166391478, 0.46326717700196335, 0.40299590807298225, 0.35276103145333537, 0.3121028079110822, 0.2743858097536293, 0.24293757043386893, 0.21662168461131864, 0.19318691023108547, 0.17334718271660013, 0.15633256424724395, 0.1412968449474145, 0.1282791930147765, 0.1168583583679118, 0.1066822038150805, 0.0976675628927617, 0.08959991160918711, 0.08231888783164784, 0.07574877648895068, 0.06978106237634465, 0.06433597642258143, 0.05936194439229629, 0.054801481951684286, 0.05061065421105628, 0.046755740515399505]}, {"repeat": 0.5, "rho_second": 0.9487699251237159, "relative_energy": [1.0, 1.0, 0.8758724524672188, 0.7559447597262248, 0.7113388313127422, 0.6268333473651438, 0.5540218664854555, 0.5110677582301466, 0.45147889695277676, 0.4028881652067446, 0.36942732621476765, 0.3304386134176209, 0.2992427220499447, 0.27562462045003633, 0.25057897004073454, 0.23038430160546775, 0.21399170998669834, 0.19753620677862122, 0.18391249371540283, 0.17222174430914203, 0.1608368409981278, 0.15106675826504998, 0.14232005420439328, 0.13392688269304867, 0.1264676406524961, 0.11959524431874394, 0.11304035996386946, 0.1070541289705502, 0.10144488344134549, 0.09610621204972604, 0.09114265296685524]}, {"repeat": 0.6, "rho_second": 0.9780625682918802, "relative_energy": [1.0, 1.0, 0.8758724524672188, 0.7564492580432033, 0.7363816191824695, 0.6573860000618443, 0.5880920058351381, 0.5682530368763469, 0.5068290169898694, 0.45891784128529844, 0.44194004985609064, 0.39855573727891397, 0.3679383567135164, 0.35552596109402423, 0.3261136037770833, 0.30709005320955524, 0.2982990241121743, 0.27855628036452695, 0.2666451308760584, 0.2601698571305711, 0.24667588161337542, 0.2388270013249183, 0.23365902562063876, 0.2240456614949435, 0.21838894286131708, 0.21391068654812717, 0.20666769137311358, 0.20214849645297747, 0.19803969048500072, 0.19225422464167666, 0.18832256425370858]}, {"repeat": 0.7, "rho_second": 1.0174150407286873, "relative_energy": [1.0, 1.0, 0.8758724524672188, 0.7569537563601816, 0.7641665884528922, 0.6903805513395973, 0.6233794901638291, 0.6377956821584513, 0.5699059873778142, 0.5202344513033119, 0.5380656945250523, 0.48180844244891, 0.45089651036702055, 0.4726347441971886, 0.42748477850081473, 0.411915521716054, 0.4358509744368828, 0.4000770441962535, 0.3961135951198739, 0.4203707584099382, 0.3920660157780519, 0.39637896088682384, 0.41951066837273754, 0.39709856062923754, 0.40706582971532346, 0.4282000720259906, 0.41053524748587067, 0.42422930911536033, 0.4429959782024586, 0.42930115557657583, 0.445363472122414]}, {"repeat": 0.8, "rho_second": 1.0734089144957148, "relative_energy": [1.0, 1.0, 0.8758724524672187, 0.7574582546771601, 0.7946937391240122, 0.7257690563175649, 0.6595316294730313, 0.7234373181272031, 0.6413555401048464, 0.5851037695464638, 0.6716669353496975, 0.5831571427878819, 0.5480111667567746, 0.6609222431266073, 0.5642139372096444, 0.5548869466454912, 0.694395391076881, 0.5864714692748456, 0.6077583523472329, 0.7727652747243701, 0.6500056929926868, 0.707408910292173, 0.8960519437963586, 0.7551056960950882, 0.8555466573639043, 1.0654933389389105, 0.9038209098671226, 1.0560305155864285, 1.2845156295554951, 1.1007968054356263, 1.3155411361791092]}, {"repeat": 0.9, "rho_second": 1.1478833566499038, "relative_energy": [1.0, 1.0, 0.875872452467219, 0.7579627529941385, 0.8279630711958275, 0.763503570114906, 0.6961708882901124, 0.829771844448215, 0.7214442412406957, 0.650168318802974, 0.8648766702683056, 0.7043080339532026, 0.6544024230847698, 0.9896915032106886, 0.7443546813849032, 0.7433942512688891, 1.2471853369186692, 0.8656886535592686, 0.9617143626359641, 1.6953798905749446, 1.0986355751285026, 1.3737007591181343, 2.4148618254116885, 1.485745006720467, 2.0784540615453966, 3.5223342683368584, 2.0914614567789225, 3.231315422708256, 5.188511793332405, 3.015985726676552, 5.07570979248346]}, {"repeat": 1.0, "rho_second": 1.2359142437157862, "relative_energy": [1.0, 1.0, 0.8758724524672188, 0.758467251311117, 0.8639745846683394, 0.8035361478507822, 0.7328948856683103, 0.962328757183996, 0.8098678156951816, 0.7098365872530531, 1.1519613147373275, 0.8436518141645128, 0.7556845238670387, 1.595475460590003, 0.9647450538939518, 0.9706196173784589, 2.5236867218174326, 1.2374727324251689, 1.5507457631291743, 4.35671323248732, 1.7586238529792784, 2.8894219599361413, 7.853509913576502, 2.679126318617648, 5.788135839509949, 14.38973528617941, 4.247100317194071, 11.877983237125981, 26.44898409346673, 6.890167835023988, 24.4585460460833]}]}}, "K": [[60.93150809115172, 13.435152887769691, 0.45073288009859386]]}</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const result = JSON.parse($("data").textContent);
+const base = result.policies.baseline;
+const candidate = result.policies.stochastic;
+const series = [base,candidate];
+const levels = candidate.stress.map(s=>s.repeat);
+$("repeat").max=levels.length-1;
+const colors = ["#ffac7b", "#65eac9"];
+const label = (id, value) => { $(id).textContent = value; };
+const fmt = (n,d=3) => n == null ? "—" : Math.abs(n)>=1e5 || (n!==0 && Math.abs(n)<.001) ? n.toExponential(2) : n.toFixed(d);
+const profile = result.joint;
+const timing = result.period_ms === null ? "Round trip" : fmt(result.period_ms,2)+" ms period";
+label("mode", (result.synthetic ? "Synthetic demo" : "CSV trace") + "  /  " + timing + "  /  " + (profile ? (profile.names.length === 1 ? profile.names[0] : profile.names.length+" joints") : result.plant.A.length+" states"));
+label("headline", result.tuning ? "Can the gain tolerate clustered delays?" : base.holdout.rho_mean<1 && base.holdout.status==="unstable" ?
+    "The mean hides an unstable loop." : "What happens when delays cluster?");
+label("meta", result.train.count+" training cycles  ·  "+result.holdout.count+" held out  ·  Energy forecast over 30 samples");
+if(result.tuning){
+  const t=result.tuning;
+  $("repeat").value=levels.indexOf(t.repeats[t.repeats.length-1]);
+  label("meta",$("meta").textContent+"  ·  "+Math.round(t.tail_mass*100)+"% added tail mass");
+}
+label("baseLabel",base.label);
+label("baseScore",base.label);
+label("mean",fmt(result.holdout.mean_ms,2)+" ms");
+label("p99",fmt(result.holdout.p99_ms,2)+" ms");
+label("max",fmt(result.holdout.max_ms,2)+" ms");
+label("lag",fmt(result.holdout.lag1));
+function row(id, values, cls) {
+  const tr = $(id).insertRow();
+  values.forEach((v,i)=>{ const td=tr.insertCell();td.dataset.column=$(id).parentElement.tHead.rows[0].cells[i].textContent;td.textContent=v; if(!i) td.className=cls; });
+}
+series.forEach((policy,index)=>{
+  const h=policy.holdout, t=policy.replay, cls=index?"candidate":"baseline";
+  row("metrics",[policy.label,fmt(h.rho_mean,5),fmt(h.rho_second,5),fmt(h.h2),h.status],cls);
+  row("replay",[policy.label,t.steps,fmt(Math.max(...t.peak_abs_input)),fmt(t.cost),t.complete?"complete":"truncated"],cls);
+});
+if(profile){
+  label("model",  "URDF projection · "+profile.names.join(", ")+" · "+fmt(profile.mass,3)+" kg in selected subtrees · "+profile.massless_links.length+" links without inertial tags.");
+  const exceeded=series.filter(p=>p.replay.sampled_effort_exceeded.length||p.replay.sampled_velocity_exceeded.length);
+  $("limits").hidden=false;
+  label("limits",exceeded.length ? "Velocity or effort limit exceeded at sampled points by "+exceeded.map(p=>p.label).join(", ")+". The model has no saturation." : "Limits are metadata. Check inter-sample motion and hardware limits separately.");
+}else label("model", "Unconstrained continuous-time plant with "+result.plant.B[0].length+" input(s).");
+label("parameters",JSON.stringify({feedback:result.feedback,initial_state:result.x0,initial_held:result.held0,baseline:base.K,
+  stochastic:candidate.K,tuning:result.tuning,iterations:result.iterations,riccati_residual:result.riccati_residual,plant:result.plant,profile},null,2));
+$("download").onclick=()=>{
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:"application/json"}));
+  a.download="audit.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+};
+const svg=$("plot");
+function node(name, attrs, text, parent=svg) {
+  const n=document.createElementNS("http://www.w3.org/2000/svg",name);
+  for (const [k,v] of Object.entries(attrs)) n.setAttribute(k,v);
+  if(text!==undefined) n.textContent=text;
+  parent.append(n); return n;
+}
+function chart(curves){
+  svg.replaceChildren();
+  const left=72,right=642,top=14,bottom=248;
+  const X=i=>left+(right-left)*i/30;
+  const log=x=>Math.max(-15,Math.log10(Math.max(x,1e-15)));
+  const logs=curves.filter(Boolean).flat().map(log);
+  const hi=Math.ceil(Math.max(1,...logs)),lo=Math.floor(Math.min(-1,...logs));
+  const Y=y=>bottom-(y-lo)*(bottom-top)/(hi-lo);
+  const tick=Math.max(1,Math.ceil((hi-lo)/5));
+  const group=node("g",{});
+  for(let i=0;i<=30;i+=5){
+    node("line",{x1:X(i),x2:X(i),y1:top,y2:bottom},undefined,group);
+    node("text",{x:X(i),y:bottom+23,"text-anchor":"middle"},i);
+  }
+  for(let exponent=Math.ceil(lo/tick)*tick;exponent<=hi;exponent+=tick){
+    const y=Y(exponent);
+    node("line",{x1:left,x2:right,y1:y,y2:y,style:exponent===0?"stroke:#63818f;stroke-dasharray:5 4":""},undefined,group);
+    node("text",{x:left-12,y:y+4,"text-anchor":"end"},exponent===0?"1×":"1e"+exponent);
+  }
+  curves.forEach((curve,i)=>{
+    if(curve) node("path",{stroke:colors[i],d:curve.map((v,k)=>(k?"L":"M")+X(k)+" "+Y(log(v))).join(" ")});
+  });
+  const cursor=node("line",{y1:top,y2:bottom,stroke:"#aac2ce","stroke-dasharray":"3 4"});
+  const markers=curves.map((curve,i)=>node("circle",{r:5,stroke:"#112431","stroke-width":2,fill:colors[i]}));
+  function point(i) {
+    label("step","Sample "+i);
+    cursor.setAttribute("x1",X(i));cursor.setAttribute("x2",X(i));
+    curves.forEach((curve,j)=>{
+      markers[j].setAttribute("visibility",curve?"visible":"hidden");
+      if(curve) { markers[j].setAttribute("cx",X(i)); markers[j].setAttribute("cy",Y(log(curve[i]))); }
+      label(j?"valueCandidate":"valueBase",series[j].label+"  "+(curve?fmt(curve[i])+"×":"overflow"));
+    });
+  }
+  const hit=node("rect",{id:"pointer",x:left,y:top,width:right-left,height:bottom-top,fill:"transparent"});
+  hit.onpointermove=hit.onpointerdown=e=>{
+    const m=hit.getBoundingClientRect();
+    point(Math.min(30,Math.max(0,Math.round((e.clientX-m.left)/m.width*30))));
+  };
+  hit.onpointerleave=()=>point(30);
+  point(30);
+}
+function render() {
+  const i=Number($("repeat").value);
+  const values=series.map(p=>p.stress[i]);
+  const percentage=Number((levels[i]*100).toPrecision(6))+"%";
+  label("percent",percentage);
+  $("repeat").setAttribute("aria-valuetext",percentage);
+  $("iid").classList.toggle("active",i===0);
+  $("burst").classList.toggle("active",levels[i]===0.8);
+  label("rhoBase",fmt(values[0].rho_second));
+  label("rhoCandidate",fmt(values[1].rho_second));
+  const r=values[1].rho_second;
+  label("interpret",r===null?"Large model. Use --full-stress to compute this radius.":
+    r<1-1e-8?"JitterServo’s second moment decays in this model.":
+    r>1+1e-8?"JitterServo loses mean-square stability here.":
+    "The model is on the numerical stability boundary.");
+  chart(values.map(v=>v.relative_energy));
+}
+$("iid").onclick=()=>{$("repeat").value=0;render()};
+$("burst").onclick=()=>{$("repeat").value=levels.indexOf(0.8);render()};
+$("repeat").oninput=render;
+render();
+</script>
+</body>
+</html>

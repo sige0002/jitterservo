@@ -1,0 +1,9 @@
+JitterServo
+
+examples/openarm_v2.urdf adapts joint geometry, limits and inertial
+parameters from the OpenArm v2.0 example URDF, Copyright 2026 Enactic, Inc.
+Licensed under Apache-2.0.
+https://github.com/enactic/openarm_description/blob/1717c4fa8948cb8156fb1eea48307f5634a269e2/assets/robot/openarm_v2.0/urdf/example/v2.urdf
+The file retains the body, both arms and finger links. Rendering,
+collisions, cameras, other attachments and hardware interfaces were
+removed for offline inertial analysis.

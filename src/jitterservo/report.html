@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>JitterServo · Timing audit</title>
+<style>
+:root {
+  color-scheme: dark; --bg:#0b1822; --ink:#f0f7f8; --dim:#9db7c4; --card:#112431;
+  --line:#29414f; --teal:#65eac9; --orange:#ffac7b; --mono:ui-monospace,Consolas,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:0 36px}
+header,.row,.legend,.key,.meta{display:flex;align-items:center;gap:14px}
+header{padding:22px 0;border-bottom:1px solid var(--line)}
+header svg{width:36px;height:36px}
+header b{font-size:21px;letter-spacing:-.7px}
+.spacer{flex:1}
+small,.overline{font:600 11px var(--mono);letter-spacing:.11em;text-transform:uppercase;color:var(--dim)}
+button{cursor:pointer;background:transparent;color:var(--ink);border:1px solid #396072;border-radius:7px;padding:9px 14px;font:inherit;font-size:13px}
+button:hover{background:#224354}
+button:focus-visible,input:focus-visible{outline:2px solid var(--teal);outline-offset:3px}
+h1,h2,h3,p,figure{margin:0}
+h1{font-size:clamp(27px,3.4vw,44px);font-weight:650;line-height:1.2;letter-spacing:-.04em;margin:10px 0}
+h2{font-size:18px;font-weight:600;letter-spacing:-.4px}
+p,footer{color:var(--dim)}
+.intro{padding:30px 0 26px}
+.overline{color:var(--teal)}
+#meta{font-size:15px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 332px}
+.chart{padding:24px 24px 14px}
+.legend{margin:12px 0;font-size:13px;gap:24px}
+.key{gap:7px}
+.key:before{content:"";display:block;width:15px;height:3px;border-radius:5px;background:currentColor}
+.candidate{color:var(--teal)}
+.baseline{color:var(--orange)}
+.plot{display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y}
+.plot text{fill:var(--dim);font:12px var(--mono)}
+.plot g line{stroke:var(--line);stroke-width:1}
+.plot path{fill:none;stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+#pointer{cursor:crosshair}
+figcaption{color:var(--dim);font-size:13px;margin:0 0 3px}
+#values{font:12px var(--mono);font-variant-numeric:tabular-nums;display:flex;gap:14px;flex-wrap:wrap}
+.controls{padding:24px;border-left:1px solid var(--line);background:#142b39}
+output{font:600 25px var(--mono);color:var(--teal)}
+input{width:100%;accent-color:var(--teal);cursor:ew-resize;margin:18px 0 12px}
+.controls p{font-size:13px}
+.controls h2{font-size:17px}
+.controls .presets{display:flex;gap:8px;margin:5px 0 16px}
+.presets button{flex:1;font-size:12px;padding:6px}
+.presets button.active{color:var(--teal);border-color:#46bca7;background:#214440}
+.scores{margin:19px 0 10px;border-top:1px solid #375362;padding-top:16px}
+.score{display:grid;grid-template-columns:1fr auto;align-items:center;margin-top:10px;gap:5px}
+.score strong{font:600 22px var(--mono)}
+.score p{grid-column:1/-1;font-size:12px}
+#interpret{font-size:13px;color:var(--ink);line-height:1.5}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);margin:16px 0}
+.stat{padding:17px 22px}
+.stat:not(:first-child){border-left:1px solid var(--line)}
+.num{display:block;font:600 24px var(--mono);margin-top:5px;letter-spacing:-.04em}
+.table{margin-top:16px;padding:22px;overflow-x:auto}
+table{border-collapse:collapse;text-align:right;width:100%;font:14px var(--mono);margin-top:14px;white-space:nowrap}
+th,td{border-bottom:1px solid var(--line);padding:10px}
+th{font:500 13px system-ui;color:var(--dim)}
+th:first-child, td:first-child{text-align:left;padding-left:0}
+td:last-child{padding-right:0}
+.table p{font-size:13px;margin-top:14px}
+#model{overflow-wrap:anywhere}
+details{margin-top:15px}
+summary{color:var(--teal);cursor:pointer}
+pre{font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow-y:auto}
+footer{margin:24px 0 48px;font-size:13px;line-height:1.7}
+[hidden]{display:none!important}
+@media (max-width:900px){
+  .grid{grid-template-columns:1fr}
+  .controls{border-left:0;border-top:1px solid var(--line)}
+  main{padding:0 18px}
+  .stat{padding:14px}
+}
+@media (max-width:620px){
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .stat:nth-child(3){border-left:0}
+  .stat:nth-child(n+3){border-top:1px solid var(--line)}
+  .chart,.controls,.table{padding:16px}
+  header small{display:none}
+  .intro{padding:22px 0}
+  header{padding:14px 0}
+  #values{gap:8px;font-size:11px}
+  .plot text{font-size:17px}
+  .legend{font-size:12px;gap:14px}
+  .table tr,.table td{display:block;text-align:right;padding:4px 0;border:none}
+  .table tr{border-top:1px solid var(--line);margin-bottom:10px}
+  .table thead{display:none}
+  .table td:before{content:attr(data-column);float:left;font:13px system-ui;color:var(--dim)}
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <svg viewBox="0 0 40 40" aria-hidden="true">
+      <rect width="40" height="40" rx="10" fill="#65eac9"/>
+      <path d="M5 22h7l4-12 6 21 5-17 3 8h5" stroke="#0b1822" stroke-width="3.3" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+    </svg>
+    <b>JitterServo</b>
+    <small>Timing audit</small>
+    <span class="spacer"></span>
+    <button id="download" type="button">↓ Audit JSON</button>
+  </header>
+  <section class="intro">
+    <div class="overline" id="mode"></div>
+    <h1 id="headline"></h1>
+    <p id="meta"></p>
+  </section>
+  <section class="panel grid" aria-label="Delay clustering experiment">
+    <figure class="chart">
+      <div class="row">
+        <h2>Expected state energy</h2><span class="spacer"></span><small>Log scale</small>
+      </div>
+      <div class="legend"><span class="baseline key" id="baseLabel"></span><span class="candidate key">JitterServo</span></div>
+      <svg class="plot" id="plot" viewBox="0 0 660 294" role="img" aria-label="Expected state energy relative to sample zero"></svg>
+      <figcaption>Relative to sample 0 · select a point to inspect both gains</figcaption>
+      <div id="values"><span id="step"></span><span id="valueBase" class="baseline"></span><span id="valueCandidate" class="candidate"></span></div>
+    </figure>
+    <aside class="controls">
+      <div class="row">
+        <h2><label for="repeat">Delay persistence</label></h2>
+        <span class="spacer"></span><output id="percent" for="repeat">0%</output>
+      </div>
+      <input id="repeat" type="range" min="0" max="10" value="0" step="1">
+      <div class="presets">
+        <button type="button" id="iid" class="active">Independent</button>
+        <button type="button" id="burst">Clustered · 80%</button>
+      </div>
+      <p>Repeat the previous delay with this probability. Otherwise redraw from the held-out histogram. Both gains stay fixed.</p>
+      <div class="scores" aria-live="polite">
+        <small>Second-moment radius · ρ₂</small>
+        <div class="score baseline"><span id="baseScore"></span><strong id="rhoBase"></strong></div>
+        <div class="score candidate"><span>JitterServo</span><strong id="rhoCandidate"></strong></div>
+      </div>
+      <p id="interpret"></p>
+    </aside>
+  </section>
+  <div class="panel stats">
+    <div class="stat"><small>Held-out mean</small><span class="num" id="mean"></span></div>
+    <div class="stat"><small>99th percentile</small><span class="num" id="p99"></span></div>
+    <div class="stat"><small>Longest delay</small><span class="num" id="max"></span></div>
+    <div class="stat"><small>Lag-1 correlation</small><span class="num" id="lag"></span></div>
+  </div>
+  <section class="panel table">
+    <h2>Independent draws from the held-out trace</h2>
+    <table>
+      <thead><tr><th>Feedback</th><th>Mean ρ</th><th>Second moment ρ₂</th><th>H₂</th><th>Moment test</th></tr></thead>
+      <tbody id="metrics"></tbody>
+    </table>
+    <p>ρ₂ below one indicates mean-square decay at sample times in this model. A mean radius below one alone cannot establish that. H₂ uses the supplied disturbance map and sample costs.</p>
+  </section>
+  <section class="panel table">
+    <h2>One ordered replay</h2>
+    <table>
+      <thead><tr><th>Feedback</th><th>Steps</th><th>Peak |input|</th><th>Total cost</th><th>Replay</th></tr></thead>
+      <tbody id="replay"></tbody>
+    </table>
+    <p>Each controller sees the original held-out delay sequence, starting from the same state and held input. A single trajectory can differ sharply from the expected energy curve.</p>
+    <p id="model"></p>
+    <p id="limits" hidden></p>
+    <details>
+      <summary>Inspect gains and assumptions</summary>
+      <pre id="parameters"></pre>
+    </details>
+  </section>
+  <footer>Offline linear simulation · No hardware commands. The model assumes exact state feedback and a known held input. Correlated arrivals, overlapping packets, actuator saturation, rate limits and nonlinear dynamics require separate evaluation. The persistence control explores one possible correlation model.</footer>
+</main>
+<script type="application/json" id="data">__AUDIT_DATA__</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const result = JSON.parse($("data").textContent);
+const base = result.policies.baseline;
+const candidate = result.policies.stochastic;
+const series = [base,candidate];
+const levels = candidate.stress.map(s=>s.repeat);
+$("repeat").max=levels.length-1;
+const colors = ["#ffac7b", "#65eac9"];
+const label = (id, value) => { $(id).textContent = value; };
+const fmt = (n,d=3) => n == null ? "—" : Math.abs(n)>=1e5 || (n!==0 && Math.abs(n)<.001) ? n.toExponential(2) : n.toFixed(d);
+const profile = result.joint;
+const timing = result.period_ms === null ? "Round trip" : fmt(result.period_ms,2)+" ms period";
+label("mode", (result.synthetic ? "Synthetic demo" : "CSV trace") + "  /  " + timing + "  /  " + (profile ? (profile.names.length === 1 ? profile.names[0] : profile.names.length+" joints") : result.plant.A.length+" states"));
+label("headline", result.tuning ? "Can the gain tolerate clustered delays?" : base.holdout.rho_mean<1 && base.holdout.status==="unstable" ?
+    "The mean hides an unstable loop." : "What happens when delays cluster?");
+label("meta", result.train.count+" training cycles  ·  "+result.holdout.count+" held out  ·  Energy forecast over 30 samples");
+if(result.tuning){
+  const t=result.tuning;
+  $("repeat").value=levels.indexOf(t.repeats[t.repeats.length-1]);
+  label("meta",$("meta").textContent+"  ·  "+Math.round(t.tail_mass*100)+"% added tail mass");
+}
+label("baseLabel",base.label);
+label("baseScore",base.label);
+label("mean",fmt(result.holdout.mean_ms,2)+" ms");
+label("p99",fmt(result.holdout.p99_ms,2)+" ms");
+label("max",fmt(result.holdout.max_ms,2)+" ms");
+label("lag",fmt(result.holdout.lag1));
+function row(id, values, cls) {
+  const tr = $(id).insertRow();
+  values.forEach((v,i)=>{ const td=tr.insertCell();td.dataset.column=$(id).parentElement.tHead.rows[0].cells[i].textContent;td.textContent=v; if(!i) td.className=cls; });
+}
+series.forEach((policy,index)=>{
+  const h=policy.holdout, t=policy.replay, cls=index?"candidate":"baseline";
+  row("metrics",[policy.label,fmt(h.rho_mean,5),fmt(h.rho_second,5),fmt(h.h2),h.status],cls);
+  row("replay",[policy.label,t.steps,fmt(Math.max(...t.peak_abs_input)),fmt(t.cost),t.complete?"complete":"truncated"],cls);
+});
+if(profile){
+  label("model",  "URDF projection · "+profile.names.join(", ")+" · "+fmt(profile.mass,3)+" kg in selected subtrees · "+profile.massless_links.length+" links without inertial tags.");
+  const exceeded=series.filter(p=>p.replay.sampled_effort_exceeded.length||p.replay.sampled_velocity_exceeded.length);
+  $("limits").hidden=false;
+  label("limits",exceeded.length ? "Velocity or effort limit exceeded at sampled points by "+exceeded.map(p=>p.label).join(", ")+". The model has no saturation." : "Limits are metadata. Check inter-sample motion and hardware limits separately.");
+}else label("model", "Unconstrained continuous-time plant with "+result.plant.B[0].length+" input(s).");
+label("parameters",JSON.stringify({feedback:result.feedback,initial_state:result.x0,initial_held:result.held0,baseline:base.K,
+  stochastic:candidate.K,tuning:result.tuning,iterations:result.iterations,riccati_residual:result.riccati_residual,plant:result.plant,profile},null,2));
+$("download").onclick=()=>{
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:"application/json"}));
+  a.download="audit.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+};
+const svg=$("plot");
+function node(name, attrs, text, parent=svg) {
+  const n=document.createElementNS("http://www.w3.org/2000/svg",name);
+  for (const [k,v] of Object.entries(attrs)) n.setAttribute(k,v);
+  if(text!==undefined) n.textContent=text;
+  parent.append(n); return n;
+}
+function chart(curves){
+  svg.replaceChildren();
+  const left=72,right=642,top=14,bottom=248;
+  const X=i=>left+(right-left)*i/30;
+  const log=x=>Math.max(-15,Math.log10(Math.max(x,1e-15)));
+  const logs=curves.filter(Boolean).flat().map(log);
+  const hi=Math.ceil(Math.max(1,...logs)),lo=Math.floor(Math.min(-1,...logs));
+  const Y=y=>bottom-(y-lo)*(bottom-top)/(hi-lo);
+  const tick=Math.max(1,Math.ceil((hi-lo)/5));
+  const group=node("g",{});
+  for(let i=0;i<=30;i+=5){
+    node("line",{x1:X(i),x2:X(i),y1:top,y2:bottom},undefined,group);
+    node("text",{x:X(i),y:bottom+23,"text-anchor":"middle"},i);
+  }
+  for(let exponent=Math.ceil(lo/tick)*tick;exponent<=hi;exponent+=tick){
+    const y=Y(exponent);
+    node("line",{x1:left,x2:right,y1:y,y2:y,style:exponent===0?"stroke:#63818f;stroke-dasharray:5 4":""},undefined,group);
+    node("text",{x:left-12,y:y+4,"text-anchor":"end"},exponent===0?"1×":"1e"+exponent);
+  }
+  curves.forEach((curve,i)=>{
+    if(curve) node("path",{stroke:colors[i],d:curve.map((v,k)=>(k?"L":"M")+X(k)+" "+Y(log(v))).join(" ")});
+  });
+  const cursor=node("line",{y1:top,y2:bottom,stroke:"#aac2ce","stroke-dasharray":"3 4"});
+  const markers=curves.map((curve,i)=>node("circle",{r:5,stroke:"#112431","stroke-width":2,fill:colors[i]}));
+  function point(i) {
+    label("step","Sample "+i);
+    cursor.setAttribute("x1",X(i));cursor.setAttribute("x2",X(i));
+    curves.forEach((curve,j)=>{
+      markers[j].setAttribute("visibility",curve?"visible":"hidden");
+      if(curve) { markers[j].setAttribute("cx",X(i)); markers[j].setAttribute("cy",Y(log(curve[i]))); }
+      label(j?"valueCandidate":"valueBase",series[j].label+"  "+(curve?fmt(curve[i])+"×":"overflow"));
+    });
+  }
+  const hit=node("rect",{id:"pointer",x:left,y:top,width:right-left,height:bottom-top,fill:"transparent"});
+  hit.onpointermove=hit.onpointerdown=e=>{
+    const m=hit.getBoundingClientRect();
+    point(Math.min(30,Math.max(0,Math.round((e.clientX-m.left)/m.width*30))));
+  };
+  hit.onpointerleave=()=>point(30);
+  point(30);
+}
+function render() {
+  const i=Number($("repeat").value);
+  const values=series.map(p=>p.stress[i]);
+  const percentage=Number((levels[i]*100).toPrecision(6))+"%";
+  label("percent",percentage);
+  $("repeat").setAttribute("aria-valuetext",percentage);
+  $("iid").classList.toggle("active",i===0);
+  $("burst").classList.toggle("active",levels[i]===0.8);
+  label("rhoBase",fmt(values[0].rho_second));
+  label("rhoCandidate",fmt(values[1].rho_second));
+  const r=values[1].rho_second;
+  label("interpret",r===null?"Large model. Use --full-stress to compute this radius.":
+    r<1-1e-8?"JitterServo’s second moment decays in this model.":
+    r>1+1e-8?"JitterServo loses mean-square stability here.":
+    "The model is on the numerical stability boundary.");
+  chart(values.map(v=>v.relative_energy));
+}
+$("iid").onclick=()=>{$("repeat").value=0;render()};
+$("burst").onclick=()=>{$("repeat").value=levels.indexOf(0.8);render()};
+$("repeat").oninput=render;
+render();
+</script>
+</body>
+</html>
