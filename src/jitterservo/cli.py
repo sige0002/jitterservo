@@ -59,7 +59,7 @@ def _parser() -> argparse.ArgumentParser:
         p.add_argument(
             "--strict",
             action="store_true",
-            help="return 3 on failed holdout stability, stress grid or replay",
+            help="return 3 and skip header on failed holdout stability, stress grid or replay",
         )
     check.add_argument("trace", type=Path, help="CSV of end-to-end delays in milliseconds")
     check.add_argument(
@@ -150,10 +150,20 @@ def main(argv: list[str] | None = None) -> int:
             raise ValueError("output would overwrite an input file, choose a different --out")
         report = audit(**_inputs(args))
         report.write(args.out)
-        if args.header:
-            (args.out / "jitterservo_gain.h").write_text(
-                c_header(report.result["K"]), encoding="utf-8"
-            )
+        data = report.result
+        candidate = data["policies"]["stochastic"]
+        tuning = data.get("tuning")
+        failed = (
+            candidate["holdout"]["status"] != "stable"
+            or not candidate["replay"]["complete"]
+            or (tuning is not None and max(tuning["holdout_radii"]) >= 1 - 1e-8)
+        )
+        header = args.out / "jitterservo_gain.h"
+        if args.header and args.strict and failed:
+            note = " Any pre-existing header is stale." if header.exists() else ""
+            print(f"Strict check failed. No header exported.{note}", file=sys.stderr)
+        elif args.header:
+            header.write_text(c_header(data["K"]), encoding="utf-8")
     except (
         OSError,
         ValueError,
@@ -168,7 +178,6 @@ def main(argv: list[str] | None = None) -> int:
         print(f"jitterservo: {exc}", file=sys.stderr)
         return 2
 
-    data = report.result
     print("Synthetic demo" if data["synthetic"] else "CSV trace")
     print(
         f"{data['train']['count']} training / {data['holdout']['count']} held-out cycles  "
@@ -182,7 +191,6 @@ def main(argv: list[str] | None = None) -> int:
             f"{info['label']:<26}  {test['rho_mean']:<11.4f}{test['rho_second']:<13.4f}"
             f"{h2:<9}{test['status']}"
         )
-    tuning = data.get("tuning")
     if tuning:
         print(
             f"Tail mass mixed in: {tuning['tail_mass']:.0%}. "
@@ -190,11 +198,4 @@ def main(argv: list[str] | None = None) -> int:
         )
     print("A stable model can fail under correlated stalls. Inspect the burst stress test.")
     print(args.out / "report.html")
-    candidate = data["policies"]["stochastic"]
-    if args.strict and (
-        candidate["holdout"]["status"] != "stable"
-        or not candidate["replay"]["complete"]
-        or (tuning is not None and max(tuning["holdout_radii"]) >= 1 - 1e-8)
-    ):
-        return 3
-    return 0
+    return 3 if args.strict and failed else 0

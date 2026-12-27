@@ -3,13 +3,13 @@
 **Design a feedback gain from a latency trace. See what happens when slow cycles arrive together.**
 
 [![CI](https://github.com/sige0002/jitterservo/actions/workflows/ci.yml/badge.svg)](https://github.com/sige0002/jitterservo/actions/workflows/ci.yml)
-[日本語](docs/ja.md) · [Download the offline demo](https://github.com/sige0002/jitterservo/raw/refs/heads/main/docs/demo.html) · [Math](docs/method.md) · [Validation](docs/validation.md)
+[日本語](docs/ja.md) · [Download demo and source (ZIP)](https://github.com/sige0002/jitterservo/archive/refs/heads/main.zip) · [Math](docs/method.md) · [Validation](docs/validation.md)
 
 A controller designed for a 32.5 ms average delay can look stable in the mean while its expected squared error grows. JitterServo fits a gain using the full distribution, tests it against a separate trace, and shows how much the result depends on independent timing.
 
-[![Interactive timing report showing the effect of clustering delays](docs/preview.gif)](https://github.com/sige0002/jitterservo/raw/refs/heads/main/docs/demo.html)
+[![Interactive timing report showing the effect of clustering delays](docs/preview.gif)](https://github.com/sige0002/jitterservo/archive/refs/heads/main.zip)
 
-The animation uses a synthetic joint with 10 ms and 100 ms cycles. In the [standalone HTML report](https://github.com/sige0002/jitterservo/raw/refs/heads/main/docs/demo.html), drag **Delay persistence** to 80%. Both gains and the delay histogram stay fixed. Only clustering changes.
+The animation uses a synthetic joint with 10 ms and 100 ms cycles. Extract the [ZIP](https://github.com/sige0002/jitterservo/archive/refs/heads/main.zip), open `docs/demo.html` offline and drag **Delay persistence** to 80%. Both gains and the delay histogram stay fixed. Only clustering changes.
 
 ## Try it
 
@@ -50,7 +50,7 @@ delay_ms
 ```
 
 ```sh
-jitterservo analyze latency.csv --out audit --header
+jitterservo analyze latency.csv --out audit --header --strict
 ```
 
 The first 70% of rows determine the gain. The remaining rows are evaluated as an empirical distribution and replayed in recorded order. Use `--holdout later.csv` for a separate trace. Short traces like the four rows above illustrate the schema. Collect representative data including rare stalls.
@@ -110,7 +110,7 @@ Python uses seconds. CSV timing columns use milliseconds. The gain convention is
 - `delays.csv` records the exact split. `replay.csv` records state, held input, next command and stage cost.
 - `--header` adds `jitterservo_gain.h`, a standalone double-precision [C99/C++ kernel](docs/integration.md) with input checks and no heap allocation.
 
-Use a separate output directory per experiment. Files at these paths are replaced on a rerun. Reports and traces can contain proprietary robot and timing information.
+With `--strict --header`, failed checks skip the export and leave any older header untouched. Use a separate output directory per experiment. Files at these paths are replaced on a rerun. Reports and traces can contain proprietary robot and timing information.
 
 ## Scope
 

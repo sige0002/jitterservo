@@ -65,6 +65,27 @@ def test_cli_rejects_shifted_validation_law_in_strict_mode(tmp_path):
     assert (tmp_path / "report.html").exists()
 
 
+@pytest.mark.parametrize("existing", [False, True])
+def test_strict_failure_skips_header_export(tmp_path, capsys, existing):
+    train = tmp_path / "train.csv"
+    test = tmp_path / "test.csv"
+    train.write_text("delay_ms\n10\n10\n10\n")
+    test.write_text("delay_ms\n200\n200\n")
+    header = tmp_path / "jitterservo_gain.h"
+    if existing:
+        header.write_text("old result")
+    args = ["analyze", str(train), "--holdout", str(test), "--out", str(tmp_path)]
+    assert main([*args, "--strict", "--header"]) == 3
+    assert (tmp_path / "audit.json").is_file()
+    warning = capsys.readouterr().err
+    assert "No header exported" in warning
+    if existing:
+        assert "stale" in warning
+        assert header.read_text() == "old result"
+    else:
+        assert not header.exists()
+
+
 def test_component_delays_and_custom_plant(tmp_path):
     path = tmp_path / "source.csv"
     path.write_text("net,compute,extra\n2,1,skip\n3,2,skip\n0,9,skip\n0,1,skip\n")

@@ -2,7 +2,9 @@
 
 推論時間や通信遅延がばらつく制御ループに対し、計測ログから状態フィードバックゲインを設計します。遅い周期が続くと安定性がどう変わるかを、ブラウザで確認できます。設計と検証はオフラインで完結し、実機に指令を送りません。
 
-[デモの HTML をダウンロード](https://github.com/sige0002/jitterservo/raw/refs/heads/main/docs/demo.html) · [数式](method.md) · [検証手順](validation.md) · [English](../README.md)
+[デモとソースをダウンロード（ZIP）](https://github.com/sige0002/jitterservo/archive/refs/heads/main.zip) · [数式](method.md) · [検証手順](validation.md) · [English](../README.md)
+
+[ZIP](https://github.com/sige0002/jitterservo/archive/refs/heads/main.zip) を展開し、`docs/demo.html` をブラウザで開くと、インストールなしで操作できます。
 
 ## まず試す
 
@@ -86,7 +88,7 @@ print(ctrl.command(state=[0.05, 0.0], held=[0.0]))
 
 Python API の時間単位は秒です。符号は `u_next = -K @ [state, held]` です。URDF モデルの `state` は全軸の角度偏差（実測値 − 目標値、rad）に全軸の角速度（rad/s）を続けます。`held` はサンプル時点で**実際に保持されている**重力補償分を除いたトルク（N m）です。送信済みでも未適用の指令は区別してください。
 
-`audit.json` にゲインと評価値、`delays.csv` にデータ分割、`replay.csv` に時系列を出力します。`--header` は [C99/C++ 用ヘッダ](integration.md#c99-and-c)も出力します。`--strict` の終了コード 3 は評価側の安定性判定またはリプレイの完了に問題があったことを表します。失敗時もヘッダが生成される場合があります。
+`audit.json` にゲインと評価値、`delays.csv` にデータ分割、`replay.csv` に時系列を出力します。`--header` は [C99/C++ 用ヘッダ](integration.md#c99-and-c)も出力します。`--strict` の終了コード 3 は評価側の安定性判定またはリプレイの完了に問題があったことを表します。`--strict --header` を併用し、判定に失敗すると、ヘッダは出力しません。以前のヘッダがある場合は残るため、毎回新しい出力先を使い、終了コードを確認してください。`--strict` なしでは不合格でもヘッダを生成します。
 
 **実機の安全性は判定できません。** ゲインに制約はなく、トルク上限、速度上限、衝突回避や非常停止を強制しません。実機での評価は行っていません。適用を検討する際は、独立した保護機構と実機に即した検証が必要です。
 
