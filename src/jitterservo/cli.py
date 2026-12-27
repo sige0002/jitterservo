@@ -53,13 +53,22 @@ def _parser() -> argparse.ArgumentParser:
         p.add_argument(
             "--held", type=float, nargs="+", help="applied input at sample zero (default zero)"
         )
+        for kind, quantity in (("state", "physical state"), ("input", "held input")):
+            p.add_argument(
+                f"--{kind}-limits",
+                type=float,
+                nargs="+",
+                action="extend",
+                metavar="MAX",
+                help=f"absolute sampled {quantity} limits in plant order (implies --strict)",
+            )
         p.add_argument(
             "--baseline", type=Path, help="JSON with K to compare instead of mean-delay LQR"
         )
         p.add_argument(
             "--strict",
             action="store_true",
-            help="return 3 and skip header on failed holdout stability, stress grid or replay",
+            help="return 3 and skip header on failed stability, stress or incomplete replay",
         )
     check.add_argument("trace", type=Path, help="CSV of end-to-end delays in milliseconds")
     check.add_argument(
@@ -125,6 +134,8 @@ def _inputs(args: argparse.Namespace) -> dict:
         "holdout_s": test,
         "x0": args.x0,
         "held": args.held,
+        "state_limits": args.state_limits,
+        "input_limits": args.input_limits,
         "baseline_gain": _json(args.baseline)["K"] if args.baseline else None,
         "profile": profile,
         "synthetic": demo,
@@ -136,6 +147,8 @@ def _inputs(args: argparse.Namespace) -> dict:
 def main(argv: list[str] | None = None) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
+    strict = args.strict or args.state_limits is not None or args.input_limits is not None
+    header = args.out / "jitterservo_gain.h"
     try:
         sources = [
             getattr(args, key, None) for key in ("trace", "holdout", "plant", "urdf", "baseline")
@@ -153,15 +166,26 @@ def main(argv: list[str] | None = None) -> int:
         data = report.result
         candidate = data["policies"]["stochastic"]
         tuning = data.get("tuning")
-        failed = (
-            candidate["holdout"]["status"] != "stable"
-            or not candidate["replay"]["complete"]
-            or (tuning is not None and max(tuning["holdout_radii"]) >= 1 - 1e-8)
-        )
-        header = args.out / "jitterservo_gain.h"
-        if args.header and args.strict and failed:
-            note = " Any pre-existing header is stale." if header.exists() else ""
-            print(f"Strict check failed. No header exported.{note}", file=sys.stderr)
+        replay = candidate["replay"]
+        failures = []
+        if candidate["holdout"]["status"] != "stable":
+            failures.append("candidate held-out moment test failed")
+        if tuning is not None and max(tuning["holdout_radii"]) >= 1 - 1e-8:
+            failures.append("candidate held-out stress grid failed")
+        if not replay["complete"]:
+            failures.append("candidate replay truncated, full peaks unavailable")
+        for check in replay["peak_checks"]:
+            if check["exceeded"]:
+                failures.append(
+                    f"candidate |{check['kind']}[{check['index']}]| peak {check['peak']} "
+                    f"exceeds {check['limit']} at step {check['step']} ({check['time_s']:.6g} s)"
+                )
+        if strict and failures:
+            for reason in failures:
+                print(f"Strict check failed. {reason.capitalize()}", file=sys.stderr)
+            if args.header:
+                note = " Any pre-existing header is stale." if header.exists() else ""
+                print(f"No header exported.{note}", file=sys.stderr)
         elif args.header:
             header.write_text(c_header(data["K"]), encoding="utf-8")
     except (
@@ -176,6 +200,8 @@ def main(argv: list[str] | None = None) -> int:
         ArpackError,
     ) as exc:
         print(f"jitterservo: {exc}", file=sys.stderr)
+        if args.header:
+            print("Header export unsuccessful. Discard any stale header.", file=sys.stderr)
         return 2
 
     print("Synthetic demo" if data["synthetic"] else "CSV trace")
@@ -196,6 +222,10 @@ def main(argv: list[str] | None = None) -> int:
             f"Tail mass mixed in: {tuning['tail_mass']:.0%}. "
             f"Peak held-out radius on stress grid: {max(tuning['holdout_radii']):.4f}"
         )
+    for kind, limits in (("state", args.state_limits), ("input", args.input_limits)):
+        scope = f"limits {limits}" if limits is not None else "no user limits checked"
+        peaks = replay[f"peak_abs_{kind}"]
+        print(f"Candidate sampled |{kind}| peaks {peaks} ({scope})")
     print("A stable model can fail under correlated stalls. Inspect the burst stress test.")
     print(args.out / "report.html")
-    return 3 if args.strict and failed else 0
+    return 3 if strict and failures else 0

@@ -63,7 +63,16 @@ The first 70% of rows determine the gain. The remaining rows are evaluated as an
 | Custom linear system | Pass `--plant model.json` with continuous matrices and cost weights. |
 | Existing feedback gain | Pass `--baseline gain.json` containing `{"K":[[...]]}` with the same input and state order. |
 | Initial conditions | Set the initial physical state with `--x0` and the input already in effect with `--held`. |
-| Automated regression | `--strict` returns 3 for a failed candidate moment test, failed requested burst check or truncated candidate replay. Invalid inputs and design failures return 2. |
+| Replay limits | `--state-limits` and `--input-limits` check absolute peaks in plant order. Either option enables `--strict`. |
+| Automated regression | `--strict` returns 3 for a failed candidate moment test, failed requested burst check, truncated candidate replay or exceeded user limit. Invalid inputs and design failures return 2. |
+
+A complete replay can still contain large excursions. Without user limits, `--strict` checks replay completion only for the ordered sequence. For example, try the following **illustrative** position, velocity and input bounds on the synthetic joint.
+
+```sh
+jitterservo demo --state-limits 0.1 1 --input-limits 5 --header --out bounded
+```
+
+The [sampled peak checks](docs/integration.md#replay-limits) use the initial and final samples too. Exceeding a bound on the candidate returns 3 and skips header export. The gain and the C kernel remain unconstrained.
 
 An asynchronous action queue can keep running during inference. In that architecture, raw model inference latency alone does not describe actuator timing. Check the [timing contracts](docs/method.md) before fitting any trace.
 

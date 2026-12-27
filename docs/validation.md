@@ -26,6 +26,12 @@ At 80% persistence, the next duration is copied from the last one 80% of the tim
 
 The last gain uses synthesis weights $(0.675,0.325)$ from mixing 10% point mass at 100 ms into the original distribution. Evaluation uses the original frequencies. Its nominal H₂ increases by 0.66% relative to stochastic LQR. The [search](method.md#6-optional-fixed-gain-search) checks nine settings from 0 to 0.8 inclusive. This example gives no general bound between settings or above 0.8.
 
+## Replay counterexample
+
+The [replay limits test](../tests/test_limits.py) uses the same training frequencies and two ordered holdouts of 1,600 samples. Each of 60 groups ends in twenty 10 ms cycles. For the first trace the groups start with seven 100 ms cycles in 40 groups and six in the rest. For the second they start with 341 long cycles in the first group and one in each remaining group. Both traces have identical delay counts and adjacent pair counts.
+
+With `--persistence 0.8`, both pass the moment tests and complete the replay. The sampled peak absolute position grows from 0.05 to about 2,005, and the sampled peak absolute input from 4.36 to about 223,461. These extreme values illustrate extrapolation of an unconstrained linear model. This constructed sequence provides no estimate of how often such a run occurs. Adding `--state-limits 0.1 1 --input-limits 5` blocks header export on the second trace.
+
 ## Independent checks
 
 [The benchmark](../benchmarks/reproduce.py) enumerates all 1,024 binary sequences of length 10. For every sequence it integrates position and velocity with the previous held input using the scalar double-integrator equations. Starting from position 1, velocity 0 and held input 0, it computes expected final state energy by summing the probability-weighted results. The nine combinations of three gains and persistence 0, 0.35 and 0.8 agree with the library's moment recursion within relative tolerance `1e-10` and absolute tolerance `1e-12`.

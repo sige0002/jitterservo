@@ -21,6 +21,20 @@ Set `--x0` and `--held` to initialize both the ordered replay and energy forecas
 jitterservo demo --x0 0.02 -0.1 --held 0.25 --out nonzero
 ```
 
+## Replay limits
+
+Use either or both vectors on `demo` or `analyze`. These numbers illustrate the default joint only.
+
+```sh
+jitterservo demo --state-limits 0.1 1 --input-limits 5 --out bounded --header
+```
+
+- Supply one finite, nonnegative absolute bound per physical state in `--x0` order and per input in `--held` order for each requested vector. Equality passes. A missing vector leaves that group unchecked. Invalid values or dimensions return 2.
+- The check covers the initial conditions, every recorded sample and the final state and held input, including the last command. Plant units apply. For a URDF these are position deviations, then velocities, with incremental efforts as inputs. URDF metadata warnings stay separate.
+- Either vector enables all strict checks. A candidate violation or truncated candidate replay returns 3 and blocks header export. The baseline is informational. The check never changes the gain or clips commands. It cannot bound motion between samples, other initial conditions or future traces.
+
+Python callers pass `state_limits=[0.1, 1]` and/or `input_limits=[5]` to `audit`. Each policy's `replay.peak_checks` in `audit.json` lists the absolute peak, its first step and sample time, the requested limit and an `exceeded` flag for each checked component. Indices start at zero. A truncated replay has only partial results. Check `complete` before interpreting them. With no limits, the list is empty. The Python API returns these diagnostics for the caller to apply before exporting a gain.
+
 ## Plant JSON
 
 ```json
@@ -107,4 +121,4 @@ int main(void) {
 }
 ```
 
-Use `--strict --header` in automated builds. On a failed check the CLI still writes the report but skips header export. An older header in the same folder is left untouched, so use a fresh output folder. Without `--strict`, `--header` exports the fitted candidate even if the held-out check fails. Check the CLI exit code with `--strict` and review the report before any integration. In particular, `--strict` tests only the selected timing scenarios and numerical replay completion. It does not test limit compliance, model accuracy or hardware suitability. Keep `audit.json` and `jitterservo_gain.h` from the same run together. Rebuild both when changing plant, units, state order or timing.
+Use `--strict --header` in automated builds. On a failed check the CLI still writes the report but skips header export. An older header in the same folder is left untouched, so use a fresh output folder. Without `--strict` or replay limits, `--header` exports the fitted candidate even if the held-out check fails. Check the CLI exit code with `--strict` and review the report before any integration. By itself, `--strict` tests the selected timing scenarios and numerical replay completion. Model accuracy and hardware suitability require separate validation. Keep `audit.json` and `jitterservo_gain.h` from the same run together. Rebuild both when changing plant, units, state order or timing.

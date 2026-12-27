@@ -165,6 +165,11 @@ footer{margin:24px 0 48px;font-size:13px;line-height:1.7}
       <tbody id="replay"></tbody>
     </table>
     <p>Each controller sees the original held-out delay sequence, starting from the same state and held input. A single trajectory can differ sharply from the expected energy curve.</p>
+    <p id="peakScope"></p>
+    <table id="peakTable" hidden>
+      <thead><tr><th>Candidate</th><th>Absolute peak</th><th>Limit</th><th>Step</th><th>Time (s)</th><th>Check</th></tr></thead>
+      <tbody id="peaks"></tbody>
+    </table>
     <p id="model"></p>
     <p id="limits" hidden></p>
     <details>
@@ -213,6 +218,17 @@ series.forEach((policy,index)=>{
   row("metrics",[policy.label,fmt(h.rho_mean,5),fmt(h.rho_second,5),fmt(h.h2),h.status],cls);
   row("replay",[policy.label,t.steps,fmt(Math.max(...t.peak_abs_input)),fmt(t.cost),t.complete?"complete":"truncated"],cls);
 });
+const checks = candidate.replay.peak_checks;
+const unchecked = ["state","input"].filter(kind=>!checks.some(c=>c.kind===kind));
+const scope = unchecked.length ? " No user limits for "+unchecked.join(" or ")+"." : "";
+const status = !candidate.replay.complete ? "Replay truncated. Only partial peaks are available." :
+  checks.some(c=>c.exceeded) ? "Candidate exceeds replay limits." :
+  checks.length ? "Candidate meets the specified limits at replay samples." : "Replay completion checks numerical execution only.";
+label("peakScope",status+scope);
+if(!candidate.replay.complete || checks.some(c=>c.exceeded)) $("peakScope").style.color=colors[0];
+$("peakTable").hidden = checks.length===0;
+checks.forEach(c=>row("peaks",[c.kind+"["+c.index+"]",fmt(c.peak,5),fmt(c.limit,5),c.step,fmt(c.time_s,5),
+  c.exceeded?"exceeded":candidate.replay.complete?"within":"partial"],c.exceeded?"baseline":"candidate"));
 if(profile){
   label("model",  "URDF projection · "+profile.names.join(", ")+" · "+fmt(profile.mass,3)+" kg in selected subtrees · "+profile.massless_links.length+" links without inertial tags.");
   const exceeded=series.filter(p=>p.replay.sampled_effort_exceeded.length||p.replay.sampled_velocity_exceeded.length);

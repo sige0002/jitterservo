@@ -97,7 +97,21 @@ class Audit:
                 writer.writerows((name, v * 1000) for v in rows)
 
 
-def _summary(trace: Replay, profile: RobotProfile | None) -> dict:
+def _limits(values: ArrayLike | None, name: str, size: int) -> Array | None:
+    if values is None:
+        return None
+    limits = _array(values, name, 1)
+    if limits.size != size or np.any(limits < 0):
+        raise ValueError(f"{name} requires {size} nonnegative values in plant order")
+    return limits
+
+
+def _summary(
+    trace: Replay,
+    profile: RobotProfile | None,
+    state_limits: Array | None,
+    input_limits: Array | None,
+) -> dict:
     info = {
         "complete": trace.complete,
         "steps": len(trace.cost),
@@ -105,6 +119,28 @@ def _summary(trace: Replay, profile: RobotProfile | None) -> dict:
         "peak_abs_state": np.max(np.abs(trace.state), axis=0).tolist(),
         "peak_abs_input": np.max(np.abs(trace.held), axis=0).tolist(),
     }
+    checks = []
+    for kind, samples, limits in (
+        ("state", trace.state, state_limits),
+        ("input", trace.held, input_limits),
+    ):
+        if limits is None:
+            continue
+        for i, limit in enumerate(limits.tolist()):
+            step = int(np.argmax(np.abs(samples[:, i])))
+            peak = info[f"peak_abs_{kind}"][i]
+            checks.append(
+                {
+                    "kind": kind,
+                    "index": i,
+                    "limit": limit,
+                    "peak": peak,
+                    "step": step,
+                    "time_s": float(trace.time_s[step]),
+                    "exceeded": peak > limit,
+                }
+            )
+    info["peak_checks"] = checks
     if profile is not None:
         n = len(profile.names)
         info["sampled_velocity_exceeded"] = [
@@ -153,6 +189,8 @@ def audit(
     period_s: float | None = None,
     x0: ArrayLike | None = None,
     held: ArrayLike | None = None,
+    state_limits: ArrayLike | None = None,
+    input_limits: ArrayLike | None = None,
     baseline_gain: ArrayLike | None = None,
     profile: RobotProfile | None = None,
     full_stress: bool = False,
@@ -164,7 +202,12 @@ def audit(
     All delays are seconds. Holdout samples are used twice, first as a timing
     histogram and separately in their original sequence during replay.
     The initial held input defaults to zero for both the replay and forecast.
+    Optional state_limits and input_limits are inclusive absolute bounds on
+    sampled state and held input, one per component. Inspect replay.peak_checks
+    and replay.complete in each policy. The bounds do not alter the gain.
     """
+    state_bounds = _limits(state_limits, "state_limits", plant.n)
+    input_bounds = _limits(input_limits, "input_limits", plant.m)
     train = _array(train_s, "train_s", 1)
     test = _array(holdout_s, "holdout_s", 1)
     learning = Loop(plant, train, period_s=period_s)
@@ -213,7 +256,7 @@ def audit(
             "K": k.tolist(),
             "train": asdict(analyze(learning, k)),
             "holdout": asdict(test_metrics),
-            "replay": _summary(trajectory, profile),
+            "replay": _summary(trajectory, profile, state_bounds, input_bounds),
             "stress": [
                 _stress(evaluation, k, state, initial_input, r, radii.get(r), full_stress)
                 for r in levels
